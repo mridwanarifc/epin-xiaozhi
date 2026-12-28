@@ -1,7 +1,7 @@
 import json, pathlib, shutil, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
-for f in ('epin_tool.cc', 'epin_tool.h'):
+for f in ('epin_tool.cc', 'epin_tool.h', 'epin_game.cc', 'epin_game.h', 'game_core.cc', 'game_core.h'):
     shutil.copy(here / f, root / 'main' / f)
 
 def sisip(path, cari, baru):
@@ -10,7 +10,7 @@ def sisip(path, cari, baru):
     assert s.count(cari) >= 1, f'{path}: tidak menemukan {cari!r}'
     p.write_text(s.replace(cari, baru, 1))
 
-sisip('main/CMakeLists.txt', '"mcp_server.cc"\n', '"mcp_server.cc"\n            "epin_tool.cc"\n')
+sisip('main/CMakeLists.txt', '"mcp_server.cc"\n', '"mcp_server.cc"\n            "epin_tool.cc"\n            "epin_game.cc"\n            "game_core.cc"\n')
 sisip('main/CMakeLists.txt', '                        mbedtls\n', '                        mbedtls\n                        esp_http_client\n')
 sisip('main/application.cc', '#include "application.h"\n', '#include "application.h"\n#include "epin_tool.h"\n')
 sisip('main/application.cc', 'mcp_server.AddCommonTools();\n', 'mcp_server.AddCommonTools();\n    RegisterEpinTools();\n')
@@ -37,6 +37,27 @@ sisip('epin_wifi/78__esp-wifi-connect/wifi_configuration_ap.cc',
       'snprintf(ssid, sizeof(ssid), "%s", ssid_prefix_.c_str());')
 sisip('main/idf_component.yml', '  78/esp-wifi-connect: ~4.0.0\n',
       '  78/esp-wifi-connect:\n    version: ~4.0.0\n    override_path: ../epin_wifi/78__esp-wifi-connect\n')
+
+# Game Lompat Dino & Flappy Bird (hanya OLED 128x64)
+papan = 'main/boards/bread-compact-esp32/esp32_bread_board.cc'
+sisip(papan, '#include "display/oled_display.h"\n', '#include "display/oled_display.h"\n#include "epin_game.h"\n')
+sisip(papan, 'DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);\n',
+      'DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);\n        if (DISPLAY_HEIGHT == 64) EpinGameInit(panel_);\n')
+# Tombol BOOT: klik dua kali = menu game; saat game aktif hanya untuk bermain
+sisip(papan, 'boot_button_.OnClick([this]() {\n',
+      'boot_button_.OnPressDown([]() { EpinGameButton(true); });\n'
+      '        boot_button_.OnPressUp([]() { EpinGameButton(false); });\n'
+      '        boot_button_.OnDoubleClick([]() { EpinGameOpenMenu(); });\n\n'
+      '        boot_button_.OnClick([this]() {\n'
+      '            if (EpinGameActive()) return;\n')
+sisip(papan, 'asr_button_.OnClick([this]() {\n',
+      'asr_button_.OnClick([this]() {\n            if (EpinGameActive()) return;\n')
+sisip(papan, 'touch_button_.OnPressDown([this]() {\n',
+      'touch_button_.OnPressDown([this]() {\n'
+      '            if (EpinGameActive()) { EpinGameButton(true); return; }\n')
+sisip(papan, 'touch_button_.OnPressUp([this]() {\n',
+      'touch_button_.OnPressUp([this]() {\n'
+      '            if (EpinGameActive()) { EpinGameButton(false); return; }\n')
 
 # Nama build sendiri agar OTA resmi tidak menimpa firmware ini
 for board in ('bread-compact-esp32',):
