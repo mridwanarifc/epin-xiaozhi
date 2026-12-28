@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,23 @@ std::atomic<int> s_station{0};
 std::atomic<const char*> s_status{""};
 std::atomic<int64_t> s_started_us{0};
 
+// Alasan gagal ditampilkan di layar. Font layar hanya huruf besar, angka, ':' '-' '.'
+char s_error[32] = "";
+
+void Fail(const char* reason) {
+    std::snprintf(s_error, sizeof(s_error), "%s", reason);
+    s_status = s_error;
+    ESP_LOGW(TAG, "%s: %s (heap %u, blok terbesar %u)", kRadioStations[s_station].name, reason,
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+}
+
+void Fail(const char* reason, int value) {
+    char text[32];
+    std::snprintf(text, sizeof(text), "%s %d", reason, value);
+    Fail(text);
+}
+
 // Dipakai selama satu task radio
 struct Player {
     esp_audio_simple_dec_handle_t decoder = nullptr;
@@ -45,6 +63,7 @@ struct Player {
     std::vector<uint8_t> input = std::vector<uint8_t>(kReadSize);
     std::vector<uint8_t> pcm = std::vector<uint8_t>(4608);  // satu frame MP3 stereo
     std::vector<int16_t> out;
+    int errors = 0;  // error dekode berturut-turut
 
     ~Player() { Reset(); }
 
@@ -58,6 +77,7 @@ struct Player {
 
     bool Open() {
         Reset();
+        errors = 0;
         esp_audio_simple_dec_cfg_t cfg = {};
         cfg.dec_type = ESP_AUDIO_SIMPLE_DEC_TYPE_MP3;
         return esp_audio_simple_dec_open(&cfg, &decoder) == ESP_AUDIO_ERR_OK;
@@ -119,11 +139,21 @@ struct Player {
                 pcm.resize(frame.needed_size);
                 continue;
             }
-            if (result != ESP_AUDIO_ERR_OK) return false;
+            if (result != ESP_AUDIO_ERR_OK) {
+                // Stream langsung sering mulai di tengah frame: lewati, jangan langsung putus
+                if (result != ESP_AUDIO_ERR_MEM_LACK && ++errors < 50) break;
+                Fail("GAGAL DEKODE", static_cast<int>(result));
+                return false;
+            }
             if (frame.decoded_size > 0) {
                 esp_audio_simple_dec_info_t info = {};
-                if (esp_audio_simple_dec_get_info(decoder, &info) != ESP_AUDIO_ERR_OK) return false;
-                if (!Play(frame.decoded_size, info)) return false;
+                if (esp_audio_simple_dec_get_info(decoder, &info) != ESP_AUDIO_ERR_OK ||
+                    !Play(frame.decoded_size, info)) {
+                    Fail("GAGAL AUDIO");
+                    return false;
+                }
+                errors = 0;
+                s_status = "MEMUTAR";
             }
             if (raw.consumed == 0 && frame.decoded_size == 0) break;
             raw.buffer += raw.consumed;
@@ -142,34 +172,55 @@ bool KeepPlaying(int station) {
 void Stream(Player& player, int station) {
     esp_http_client_config_t cfg = {};
     cfg.url = kRadioStations[station].url;
-    cfg.timeout_ms = 4000;
+    cfg.timeout_ms = 7000;
     cfg.buffer_size = 1024;
     cfg.user_agent = "EpinRadio/1.0";
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
     auto client = esp_http_client_init(&cfg);
-    if (client == nullptr) return;
+    if (client == nullptr) {
+        Fail("GAGAL MEMORI");
+        return;
+    }
 
     int code = 0;
+    const char* error = nullptr;
     for (int hop = 0; hop < 4; ++hop) {
-        if (esp_http_client_open(client, 0) != ESP_OK) break;
-        esp_http_client_fetch_headers(client);
+        if (esp_http_client_open(client, 0) != ESP_OK) {
+            error = "GAGAL SAMBUNG";  // DNS, port diblokir, atau server mati
+            break;
+        }
+        if (esp_http_client_fetch_headers(client) < 0) {
+            error = "GAGAL HEADER";  // server tidak membalas dengan HTTP biasa
+            break;
+        }
         code = esp_http_client_get_status_code(client);
-        if (code != 301 && code != 302 && code != 303 && code != 307) break;
+        if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) break;
         esp_http_client_set_redirection(client);
         esp_http_client_close(client);
     }
 
-    if (code == 200 && player.Open()) {
-        ESP_LOGI(TAG, "Memutar %s, heap bebas %u", kRadioStations[station].name,
-                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
-        s_status = "MEMUTAR";
+    if (error != nullptr) {
+        Fail(error);
+    } else if (code != 200) {
+        Fail("GAGAL HTTP", code);
+    } else if (!player.Open()) {
+        Fail("GAGAL MEMORI");
+    } else {
+        ESP_LOGI(TAG, "Memutar %s, DRAM bebas %u, blok terbesar %u", kRadioStations[station].name,
+                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        int timeouts = 0;
         while (KeepPlaying(station)) {
             const int n = esp_http_client_read(client, reinterpret_cast<char*>(player.input.data()),
                                                player.input.size());
-            if (n <= 0 || !player.Feed(n)) break;
+            if (n == -ESP_ERR_HTTP_EAGAIN && ++timeouts < 3) continue;
+            if (n <= 0) {
+                Fail("GAGAL: PUTUS");
+                break;
+            }
+            timeouts = 0;
+            if (!player.Feed(n)) break;
         }
-    } else {
-        ESP_LOGW(TAG, "Gagal membuka %s (HTTP %d)", kRadioStations[station].name, code);
     }
     player.Reset();
     esp_http_client_cleanup(client);
@@ -179,12 +230,16 @@ void Stream(Player& player, int station) {
 void SetRadioMode(bool on) {
     Application::GetInstance().Schedule([on]() {
         auto& app = Application::GetInstance();
+        // Sambungan server harus pulih apa pun keadaan perangkat saat radio berhenti
+        if (!on) app.ResumeProtocol();
         if (app.GetDeviceState() != kDeviceStateIdle) return;  // percakapan mengatur sendiri
         auto& audio = app.GetAudioService();
         if (on) {
             // Wake word dimatikan: RAM dipakai dekoder, dan suara radio bisa memicunya
             audio.EnableWakeWordDetection(false);
             audio.ReleaseWakeWordResources();
+            // Putuskan MQTT/TLS: tanpa ini RAM tidak cukup untuk dekoder MP3
+            app.ResetProtocol();
             Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
         } else {
             audio.EnableWakeWordDetection(true);
@@ -215,7 +270,7 @@ void Run() {
     s_status = "MENUNGGU";
     if (!WaitForIdle()) return;
     SetRadioMode(true);
-    vTaskDelay(pdMS_TO_TICKS(300));
+    vTaskDelay(pdMS_TO_TICKS(1500));
     {
         Player player;
         int failures = 0;
@@ -228,8 +283,8 @@ void Run() {
                 Settings("epin_radio", true).SetInt("stasiun", station);
             }
             if (failures >= 3) {
-                s_status = "GAGAL: GANTI 2X";
-                for (int ms = 0; ms < 20000 && KeepPlaying(station); ms += 100) vTaskDelay(pdMS_TO_TICKS(100));
+                s_status = s_error;  // biarkan alasannya terbaca
+                for (int ms = 0; ms < 60000 && KeepPlaying(station); ms += 100) vTaskDelay(pdMS_TO_TICKS(100));
                 if (s_station == station) break;
                 continue;
             }
