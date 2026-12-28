@@ -14,11 +14,11 @@ Sindo Trijaya 104.6 FM Jakarta | http://202.147.199.101:8000/;stream.nsv
 Gen 98.7 FM Jakarta | http://103.246.184.62:1935/noice_genfm/genfm/chunklist.m3u8
 Voks Radio Jakarta | http://svara-stream.radioddns.net:8900/voksradiojakarta1
 Gen 103.1 FM Surabaya New | http://103.246.184.62:1935/noice_genfmsby/gensbyic.stream/playlist.m3u8
+Genta FM Bali | http://stream.werdimedia.com:8200/
 Suara Muslim Surabaya | http://pu.klikhost.com:8052/stream/1/
 V Radio | http://202.147.199.100:8000/;stream.nsv
 Andika FM Kediri | http://andikafm.onlivestreaming.net:1057/stream
 Radio Dangdut Indonesia | http://202.147.199.99:8000/;
-Genta FM Bali | http://stream.werdimedia.com:8200/
 Most Radio 105.8 FM | http://103.246.184.62:1935/noice_mostfm/mostfm/chunklist_w118038145.m3u8
 Tidar Sakti FM Batu | http://pu.klikhost.com:8770/stream
 Radio Islam Malang 1 | http://siaran.radioislam.my.id:11132/
@@ -27,3 +27,31 @@ Radio Hang FM | http://185.47.62.52:8000/
 90.1 radio Media FM surabaya | http://streaming.radiomediafm.com:8400/;
 Suara Giri FM | http://streaming.girifm.com:8010/;stream.nsv
 Hardrock 87.6 FM Jakarta | http://stream.radiojar.com/7csmg90fuqruv
+Radio Dangdut Indonesia | http://202.147.199.99:8000/
+Radio Dangdut Indonesia | http://202.147.199.99:8000/;stream/1
+KISI FM BOGOR | http://live.kisifm.com/kisifm
+RRI Pro 1 Jakarta 91.2 FM | http://stream-node1.rri.co.id/streaming/25/9025/rrijakartapro1.mp3
+Cosmo Radio 101.9 FM Bandung | http://scg.streamingmurah.com:8074/stream
+Mustang 88.0 FM | http://103.246.184.62:1935/noice_mustangfm/mustangfm/chunklist.m3u8
+Al-Faruq Purwokerto Banyumas <24kb aac+> | http://alfaruq.radioislam.my.id:12000/
+Mendhut FM | http://c4.siar.us:8790/;
+Radio Islam Malang 1 | http://malang.radioislam.my.id:11132/
+Bahtera Yudha FM Surabaya | http://streaming.bahterayudhafm.com:8050/;rojer.mp3
+Retjo Buntung | http://45.64.97.82:9940/stream
+Gen 98.7 FM Jakarta | http://103.246.184.62:1935/noice_genfm/genfm/chunklist_w279187457.m3u8
+ananda radio bandung | http://sx.alhasmedia.com/radio/8220/radio
+Topfm | http://streaming.topfm951.net:9510/stream
+PAS FM JAKARTA | http://i.klikhost.com:8266/stream/;
+Kosmonita FM Malanf | http://202.58.200.26:1055/live
+Global Radio Jakarta | http://202.147.199.98/;?1737921496499
+Unisi Radio | http://studio1.indostreamers.com:8002/stream
+RC INSTRUMENTAL ROCK | http://79.120.39.202:8002/instrumentalrock
+SmartRadio Indonesia | http://radio.forumcerdas.net:8000/;
+Nindy Radio 98.2 FM | http://radio.garden/api/ara/content/listen/823zxnHk/channel.mp3
+Radio Kotaperak | http://203.30.236.2:9460/
+Merdeka FM | http://streaming.merdekafm.com:8020/;stream.nsv
+Radio Magelang FM | http://202.65.114.229:9952/
+PrimaFM 95.8 | http://live.primafmindramayu.com:9580/primafm
+MNCU RADIO | http://8.215.206.157:8042/stream
+Akurat FM Solo | http://c1.siar.us:9350/stream
+Mesin | http://mesin.out.airtime.pro:8000/mesin_a
