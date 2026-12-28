@@ -1,6 +1,7 @@
 #include "epin_game.h"
 
 #include <atomic>
+#include <ctime>
 #include <string>
 
 #include <esp_log.h>
@@ -9,6 +10,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+#include <wifi_manager.h>
 
 #include "application.h"
 #include "game_core.h"
@@ -30,6 +32,7 @@ GameCore::Game s_start_game;
 EpinDisplay* s_display = nullptr;
 uint8_t s_face_fb[1024];
 constexpr uint32_t kSleepAfterMs = 60000;  // siaga selama ini = wajah mengantuk
+constexpr int kUtcOffsetHours = 7;        // zona waktu jam standby: WIB = 7, WITA = 8, WIT = 9
 
 // Sisa persiapan game yang dibuka dari tombol atau suara
 void OpenGame() {
@@ -59,7 +62,25 @@ Face PickFace(DeviceState state, uint32_t idle_ms) {
     }
 }
 
-// Satu-satunya task yang menentukan isi layar: teks asli, wajah, atau game
+// Gambar jam standby ke s_core.fb; false jika waktu belum tersinkron dari server
+bool DrawStandbyClock() {
+    const time_t utc = time(nullptr);
+    if (utc < 1700000000) return false;
+    const time_t local = utc + kUtcOffsetHours * 3600;
+    std::tm now{};
+    gmtime_r(&local, &now);
+
+    int bars = 0;
+    auto& wifi = WifiManager::GetInstance();
+    if (wifi.IsConnected()) {
+        const int rssi = wifi.GetRssi();
+        bars = rssi >= -65 ? 3 : rssi >= -75 ? 2 : 1;
+    }
+    s_core.DrawClock(now, bars);
+    return true;
+}
+
+// Satu-satunya task yang menentukan isi layar: teks asli, jam, wajah, atau game
 void ScreenTask(void*) {
     auto& app = Application::GetInstance();
     lv_obj_t* text_screen = nullptr;  // layar asli Xiaozhi
@@ -133,6 +154,8 @@ void ScreenTask(void*) {
         if (want_draw && !playing && RadioActive()) {
             s_core.DrawRadio(RadioName(), RadioStatus(), face_frame++);
             idle_ms = 0;
+        } else if (want_draw && !playing && state == kDeviceStateIdle && DrawStandbyClock()) {
+            face = Face::kNone;  // animasi wajah mulai dari awal saat mendengarkan lagi
         } else if (want_draw && !playing) {
             const Face next = PickFace(state, idle_ms);
             if (next != face) {

@@ -1,6 +1,7 @@
 // Logika game Dino, Flappy, Tumpuk Balok, Snake, Breakout, Hindari Meteor. C++ murni (tanpa ESP-IDF) supaya bisa diuji di komputer.
 #pragma once
 #include <cstdint>
+#include <ctime>
 
 struct GameCore {
     static constexpr int W = 128;
@@ -24,6 +25,7 @@ struct GameCore {
     void Release();  // tombol dilepas
     void Tick();     // satu frame: fisika + gambar ke fb
     void DrawRadio(const char* name, const char* status, uint32_t t);
+    void DrawClock(const std::tm& now, int bars);  // jam standby; bars = sinyal WiFi 0..3
 
 private:
     struct Obstacle { int x, w, h; bool passed; };  // h: tinggi kaktus / posisi atas celah pipa
@@ -74,4 +76,5 @@ private:
     void Sprite(int x, int y, const uint16_t* rows, int w, int h);
     void Text(int x, int y, const char* s);
     void Center(int y, const char* s);
+    void BigDigit(int x, int digit);
 };

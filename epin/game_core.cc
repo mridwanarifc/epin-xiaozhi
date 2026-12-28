@@ -514,6 +514,63 @@ void GameCore::DrawRadio(const char* name, const char* status, uint32_t t) {
     Center(57, "KLIK: STOP  2X: GANTI");
 }
 
+// Angka besar tinggi 30, tebal 4. Angka 1 hanya selebar 4 piksel.
+void GameCore::BigDigit(int x, int d) {
+    constexpr int y = 15;
+    if (d == 1) {
+        Rect(x, y, 4, 30);
+        return;
+    }
+    // Segmen: bit 0=atas, 1=kanan atas, 2=kanan bawah, 3=bawah, 4=kiri bawah, 5=kiri atas, 6=tengah
+    static const uint8_t kSeg[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    const uint8_t s = kSeg[d];
+    if (s & 0x01) Rect(x, y, 20, 4);
+    if (s & 0x02) Rect(x + 16, y, 4, 17);
+    if (s & 0x04) Rect(x + 16, y + 13, 4, 17);
+    if (s & 0x08) Rect(x, y + 26, 20, 4);
+    if (s & 0x10) Rect(x, y + 13, 4, 17);
+    if (s & 0x20) Rect(x, y, 4, 17);
+    if (s & 0x40) Rect(x, y + 13, 20, 4);
+}
+
+void GameCore::DrawClock(const std::tm& now, int bars) {
+    static const char* const kDays[7] = {"MINGGU", "SENIN", "SELASA", "RABU", "KAMIS", "JUMAT", "SABTU"};
+    static const char* const kMonths[12] = {"JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI",
+        "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"};
+    std::memset(fb, 0, sizeof(fb));
+
+    Text(2, 2, kDays[now.tm_wday]);
+    for (int i = 0; i < bars && i < 3; ++i) Rect(117 + i * 3, 5 - i * 2, 2, 2 + i * 2);
+    Rect(0, 10, W, 1);
+
+    const int digits[4] = {now.tm_hour / 10, now.tm_hour % 10, now.tm_min / 10, now.tm_min % 10};
+    int width = 4 + 3 * 3;  // titik dua + tiga celah antar angka/titik dua
+    for (int d : digits) width += d == 1 ? 4 : 20;
+    width += 3;
+    int x = (W - width) / 2;
+    for (int i = 0; i < 4; ++i) {
+        BigDigit(x, digits[i]);
+        x += (digits[i] == 1 ? 4 : 20) + 3;
+        if (i == 1) {
+            Rect(x, 23, 4, 4);
+            Rect(x, 33, 4, 4);
+            x += 4 + 3;
+        }
+    }
+
+    char date[40];
+    std::snprintf(date, sizeof(date), "%d %s %d", now.tm_mday, kMonths[now.tm_mon], now.tm_year + 1900);
+    Center(49, date);
+
+    // Bar detik: bingkai 1 piksel, isi penuh pada detik ke-59
+    Rect(4, 58, 120, 1);
+    Rect(4, 62, 120, 1);
+    Rect(4, 58, 1, 5);
+    Rect(123, 58, 1, 5);
+    const int sec = now.tm_sec > 59 ? 59 : now.tm_sec;
+    Rect(6, 59, sec * 116 / 59, 3);
+}
+
 void GameCore::Draw() {
     std::memset(fb, 0, sizeof(fb));
     char line[32];
