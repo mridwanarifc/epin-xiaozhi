@@ -4,12 +4,10 @@
 Pakai: python3 cek_radio.py [keluaran.h]
 Perangkat hanya sanggup MP3 lewat http biasa (TLS terlalu boros RAM).
 """
-import json, os, pathlib, re, sys, urllib.parse, urllib.request
+import os, pathlib, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-MAKS = 12
 AGEN = 'EpinRadio/1.0'
-DIREKTORI = [f'https://{h}.api.radio-browser.info' for h in ('de1', 'de2', 'fi1', 'all')]
 here = pathlib.Path(__file__).parent
 
 
@@ -51,47 +49,21 @@ def pilihan():
     return hasil
 
 
-def dari_direktori():
-    q = urllib.parse.urlencode({'countrycode': 'ID', 'codec': 'MP3', 'hidebroken': 'true',
-                                'order': 'clickcount', 'reverse': 'true', 'limit': 80})
-    for host in DIREKTORI:
-        try:
-            req = urllib.request.Request(f'{host}/json/stations/search?{q}', headers={'User-Agent': AGEN})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                return [(s.get('name', ''), (s.get('url_resolved') or s.get('url') or '').strip())
-                        for s in json.load(r)]
-        except Exception as e:
-            print(f'Direktori {host} gagal: {e}')
-    return []
-
-
-def saring(calon):
-    with ThreadPoolExecutor(8) as pool:
-        hidup = list(pool.map(lambda c: bisa_diputar(c[1]), calon))
-    return [c for c, ok in zip(calon, hidup) if ok]
-
-
 def c_string(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('?', '\\?') + '"'
 
 
 def buat(keluaran):
-    utama = pilihan()
-    hasil, nama_ada, url_ada = [], set(), set()
-    for nama, url in saring(utama) + saring(dari_direktori()):
-        n = nama_bersih(nama)
-        if n and n not in nama_ada and url not in url_ada and len(hasil) < MAKS:
-            hasil.append((n, url))
-            nama_ada.add(n)
-            url_ada.add(url)
+    # Daftar tetap: hanya isi radio.txt, urutan sama, tanpa tambahan otomatis
+    hasil = [(nama_bersih(n), u) for n, u in pilihan() if nama_bersih(n)]
+    if not hasil:
+        sys.exit('radio.txt kosong atau formatnya salah. Format tiap baris: Nama | URL')
 
-    lolos = bool(hasil)
-    if not lolos:
-        # Tetap bisa di-build; daftar ini BELUM terbukti hidup
-        hasil = [(nama_bersih(n), u) for n, u in utama[:MAKS]]
-    judul = (f'{len(hasil)} stasiun lolos cek' if lolos
-             else 'PERINGATAN: tidak ada stasiun yang lolos cek, memakai radio.txt apa adanya')
-    daftar = '\n'.join(f'- {n}: {u}' for n, u in hasil)
+    # Pengecekan hanya memberi tahu; stasiun yang tidak lolos tetap dimasukkan
+    with ThreadPoolExecutor(8) as pool:
+        hidup = list(pool.map(lambda c: bisa_diputar(c[1]), hasil))
+    judul = f'{len(hasil)} stasiun dipakai, {sum(hidup)} lolos cek'
+    daftar = '\n'.join(f"- {'OK' if ok else 'TIDAK LOLOS'} | {n}: {u}" for (n, u), ok in zip(hasil, hidup))
     print(judul, daftar, sep='\n')
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
