@@ -1,14 +1,30 @@
-# Stasiun pilihan: Nama | URL stream MP3 (http). Urutan di sini = urutan di perangkat.
-# Saat build, hanya yang benar-benar bisa diputar yang dipakai; sisanya diisi
-# otomatis dari direktori radio-browser.info.
+# Daftar stasiun radio. Satu baris satu stasiun: Nama | URL stream MP3 (http)
+# Hanya daftar ini yang masuk ke perangkat, urutannya sama.
+# CALON: belum dites. Hapus yang TIDAK LOLOS setelah dicek.
+
+# Nasional / Jakarta
 RRI Pro 1 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro1.mp3
 RRI Pro 2 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro2.mp3
 RRI Pro 3 | http://pvstreaming.rri.co.id:9014/kbrn.mp3
-Prambors | http://playerservices.streamtheworld.com/api/livestream-redirect/PRAMBORS_FM.mp3
-Ardan Bandung | http://listento.ardanradio.com:1059/;
+RRI Pro 4 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro4.mp3
+Global Radio | http://202.147.199.98/;stream.nsv
+Sindo Trijaya | http://202.147.199.101:8000/;stream.nsv
 Jak FM | http://streaming1.sim-indonesia.com:8000/jak
-Suara Surabaya | http://c5.siar.us:8000/stream
-Geronimo Jogja | http://live2.indostreamserver.com:8018/;
 Cosmopolitan | http://cloudstreaming.mramedia.com:8002/live
+
+# Jawa Barat
+RRI Pro 1 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro1.mp3
+RRI Pro 2 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro2.mp3
+Ardan Bandung | http://listento.ardanradio.com:1059/;
 i-Radio Bandung | http://cloudstreaming.mramedia.com:8005/live
+PRFM Pikiran Rakyat | http://prfm.pikiran-rakyat.com:8000/
+Rama FM Bandung | http://rama-fm.simaya.net.id:8800/;
+
+# Jawa Tengah, Jogja, Jawa Timur
+Geronimo Jogja | http://live2.indostreamserver.com:8018/;
+Andika FM Kediri | http://stream2.andikafm.com:1057/andikafm
+Kalimaya Bhaskara Malang | http://stream.suararadio.com:8000/Malang_KalimayaBhaskara_mono
+
+# Dakwah
 RadioMuslim | http://live.radiomuslim.com/;stream/1/
+Suara Quran | http://suaraquran.com:8030/;audio.mp3
