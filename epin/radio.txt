@@ -15,13 +15,13 @@ Cosmopolitan | http://cloudstreaming.mramedia.com:8002/live
 # Jawa Barat
 RRI Pro 1 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro1.mp3
 RRI Pro 2 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro2.mp3
-Ardan Bandung | http://listento.ardanradio.com:1059/;
+Ardan Bandung | http://listento.ardanradio.com:1059/
 i-Radio Bandung | http://cloudstreaming.mramedia.com:8005/live
 PRFM Pikiran Rakyat | http://prfm.pikiran-rakyat.com:8000/
-Rama FM Bandung | http://rama-fm.simaya.net.id:8800/;
+Rama FM Bandung | http://rama-fm.simaya.net.id:8800/
 
 # Jawa Tengah, Jogja, Jawa Timur
-Geronimo Jogja | http://live2.indostreamserver.com:8018/;
+Geronimo Jogja | http://live2.indostreamserver.com:8018/
 Andika FM Kediri | http://stream2.andikafm.com:1057/andikafm
 Kalimaya Bhaskara Malang | http://stream.suararadio.com:8000/Malang_KalimayaBhaskara_mono
 
