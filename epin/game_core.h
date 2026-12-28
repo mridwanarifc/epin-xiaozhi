@@ -1,4 +1,4 @@
-// Logika game Dino & Flappy. C++ murni (tanpa ESP-IDF) supaya bisa diuji di komputer.
+// Logika game Dino, Flappy, Tumpuk Balok, Snake, Breakout, Hindari Meteor. C++ murni (tanpa ESP-IDF) supaya bisa diuji di komputer.
 #pragma once
 #include <cstdint>
 
@@ -8,13 +8,14 @@ struct GameCore {
     static constexpr int FRAME_MS = 50;
 
     enum Mode { kMenu, kReady, kPlay, kOver, kExit };
-    enum Game { kDino = 0, kFlappy = 1, kRadio = 2 };  // kRadio hanya pilihan menu
+    enum Game { kDino, kFlappy, kStack, kSnake, kBreakout, kMeteor, kRadio };  // kRadio hanya pilihan menu
+    static constexpr int kGames = kRadio;  // jumlah game
 
     Mode mode = kMenu;
     Game game = kDino;
     bool radio_requested = false;  // RADIO dipilih di menu
     int score = 0;
-    int best[2] = {0, 0};
+    int best[kGames] = {};
     // Format SSD1306: 8 halaman x 128 kolom, bit 0 = piksel paling atas
     uint8_t fb[W * H / 8] = {};
 
@@ -33,11 +34,39 @@ private:
     uint32_t rng_ = 1;
     Obstacle obs_[3] = {};
 
+    // Tumpuk Balok
+    static constexpr int kLayers = 9;
+    struct Block { int x, w; };
+    Block tower_[kLayers] = {};
+    Block moving_ = {};
+    int layers_ = 0, dir_x_ = 1;
+    // Snake: kotak 4x4 piksel, mulai di bawah baris skor
+    static constexpr int kCols = 32, kRows = 14, kMaxLen = 96;
+    uint8_t sx_[kMaxLen] = {}, sy_[kMaxLen] = {};
+    int len_ = 0, heading_ = 0, turns_ = 0, food_x_ = 0, food_y_ = 0;
+    // Breakout: posisi bola dalam 1/16 piksel, bricks_ = 1 bit per bata
+    int paddle_ = 0, bx_ = 0, by_ = 0, bvx_ = 0, bvy_ = 0, lives_ = 0;
+    uint32_t bricks_ = 0;
+    // Hindari Meteor
+    int lane_ = 1, lane_dir_ = 1;
+
     int Random(int n);
     void Reset();
     void Spawn(Obstacle& o, int x);
     void StepDino();
     void StepFlappy();
+    void StepStack();
+    void StepSnake();
+    void StepBreakout();
+    void StepMeteor();
+    void DropBlock();
+    void PlaceFood();
+    void Serve();
+    void DrawStack();
+    void DrawSnake();
+    void DrawBreakout();
+    void DrawMeteor();
+    void Clear(int x, int y, int w, int h);
     void Die();
     void Draw();
     void Pixel(int x, int y);
