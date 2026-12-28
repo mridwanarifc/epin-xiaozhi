@@ -13,7 +13,7 @@ jobs:
           git remote add origin https://github.com/78/xiaozhi-esp32.git
           git fetch -q --depth 1 origin 1fd830add132c9778658314689f59aef453a0b4e
           git checkout -q FETCH_HEAD
-          python3 ../pasang.py .
+          python3 ../epin/pasang.py .
       - name: Build ESP32 N4 OLED 128x64
         shell: bash
         run: |
