@@ -78,7 +78,16 @@ static std::string EpinCmd(const char* cmd, const PropertyList& p, std::initiali
 // Isian opsional: boleh dikosongkan oleh asisten
 static Property Opsi(const char* name) { return Property(name, kPropertyTypeString, std::string("")); }
 
-void RegisterEpinTools() {
+// Isian dimasukkan satu per satu: daftar {..} sekaligus melampaui batas stack 1536 byte saat build
+static __attribute__((noinline)) PropertyList Isian(std::initializer_list<const char*> wajib,
+                                                   std::initializer_list<const char*> opsi) {
+    PropertyList list;
+    for (const char* n : wajib) list.AddProperty(Property(n, kPropertyTypeString));
+    for (const char* n : opsi) list.AddProperty(Opsi(n));
+    return list;
+}
+
+__attribute__((noinline)) void RegisterEpinTools() {
     auto& mcp = McpServer::GetInstance();
 
     mcp.AddTool("self.epin.hubungkan",
@@ -107,8 +116,8 @@ void RegisterEpinTools() {
         "Membaca data E-Pin. jenis: ringkasan (total bulanan, per kategori, saldo), transaksi (cari; hasil berisi id), "
         "dompet, kategori, anggaran, tabungan, tagihan, rutin, tugas, catatan, agenda, kesehatan, obat, pengingat, berita. "
         "Saringan opsional: bulan (YYYY-MM), tanggal (YYYY-MM-DD, 'hari ini', 'kemarin'), tipe, kategori, dompet, nominal, kata.",
-        PropertyList({Property("jenis", kPropertyTypeString), Opsi("bulan"), Opsi("tanggal"), Opsi("tipe"),
-                      Opsi("kategori"), Opsi("dompet"), Opsi("nominal"), Opsi("kata")}),
+        Isian({"jenis"},
+              {"bulan", "tanggal", "tipe", "kategori", "dompet", "nominal", "kata"}),
         [](const PropertyList& p) -> ReturnValue {
             return EpinCmd("lihat", p, {"jenis", "bulan", "tanggal", "tipe", "kategori", "dompet", "nominal", "kata"});
         });
@@ -119,9 +128,8 @@ void RegisterEpinTools() {
         "Tanyakan dompet jika pengguna tidak menyebutnya, jangan menebak. ubah dan hapus butuh id dari self.epin.lihat jenis=transaksi; "
         "isi hanya yang diubah. rutin='true' agar berulang tiap bulan. "
         "Jika jawaban perlu_konfirmasi, tanyakan dulu ke pengguna, baru panggil lagi dengan konfirmasi.",
-        PropertyList({Property("aksi", kPropertyTypeString), Opsi("id"), Opsi("tipe"), Opsi("nominal"), Opsi("kategori"),
-                      Opsi("dompet"), Opsi("dompet_tujuan"), Opsi("tanggal"), Opsi("catatan"), Opsi("rutin"),
-                      Opsi("konfirmasi"), Opsi("ulang")}),
+        Isian({"aksi"},
+              {"id", "tipe", "nominal", "kategori", "dompet", "dompet_tujuan", "tanggal", "catatan", "rutin", "konfirmasi", "ulang"}),
         [](const PropertyList& p) -> ReturnValue {
             return EpinCmd("transaksi", p, {"aksi", "id", "tipe", "nominal", "kategori", "dompet", "dompet_tujuan",
                                             "tanggal", "catatan", "rutin", "konfirmasi", "ulang"});
@@ -134,8 +142,8 @@ void RegisterEpinTools() {
         "batas (anggaran), target, tanggal dan deskripsi (tabungan), dompet, hari (tanggal jatuh tempo 1-31), bulan (YYYY-MM), "
         "tipe, catat (false jika bayar tanpa mencatat pengeluaran). "
         "Jika jawaban perlu_konfirmasi, tanyakan dulu ke pengguna, baru panggil lagi dengan konfirmasi.",
-        PropertyList({Property("jenis", kPropertyTypeString), Property("aksi", kPropertyTypeString), Opsi("data"),
-                      Opsi("konfirmasi")}),
+        Isian({"jenis", "aksi"},
+              {"data", "konfirmasi"}),
         [](const PropertyList& p) -> ReturnValue {
             return EpinCmd("kelola", p, {"jenis", "aksi", "data", "konfirmasi"});
         });
@@ -147,8 +155,8 @@ void RegisterEpinTools() {
         "tanggal (YYYY-MM-DD), jam, macam (Pajak STNK, SIM A, SIM C, Paspor, PBB, Ganti plat 5 tahunan, Lainnya), "
         "air (jumlah gelas tambahan), tidur (jam), olahraga (menit), berat (kg), tinggi (cm). "
         "Jika jawaban perlu_konfirmasi, tanyakan dulu ke pengguna, baru panggil lagi dengan konfirmasi.",
-        PropertyList({Property("jenis", kPropertyTypeString), Property("aksi", kPropertyTypeString), Opsi("data"),
-                      Opsi("konfirmasi")}),
+        Isian({"jenis", "aksi"},
+              {"data", "konfirmasi"}),
         [](const PropertyList& p) -> ReturnValue {
             return EpinCmd("harian", p, {"jenis", "aksi", "data", "konfirmasi"});
         });
