@@ -1,0 +1,26 @@
+name: Build Firmware EPin
+on: [workflow_dispatch]
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambil Xiaozhi dan pasang tool E-Pin
+        run: |
+          git init -q xz && cd xz
+          git remote add origin https://github.com/78/xiaozhi-esp32.git
+          git fetch -q --depth 1 origin 1fd830add132c9778658314689f59aef453a0b4e
+          git checkout -q FETCH_HEAD
+          python3 ../pasang.py .
+      - name: Build ESP32 N4 OLED 128x64
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd xz
+          python scripts/build.py bread-compact-esp32 --name bread-compact-esp32-epin --zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-epin
+          path: xz/releases/*.zip
