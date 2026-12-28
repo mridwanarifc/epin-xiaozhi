@@ -4,7 +4,9 @@
 #include <atomic>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <string>
+#include <strings.h>
 #include <vector>
 
 #include <esp_crt_bundle.h>
@@ -18,6 +20,7 @@
 #include "application.h"
 #include "audio_codec.h"
 #include "board.h"
+#include "esp_aac_dec.h"
 #include "esp_ae_rate_cvt.h"
 #include "esp_audio_simple_dec.h"
 #include "esp_audio_simple_dec_default.h"
@@ -75,11 +78,17 @@ struct Player {
         source_rate = 0;
     }
 
-    bool Open() {
+    bool Open(bool aac) {
         Reset();
         errors = 0;
         esp_audio_simple_dec_cfg_t cfg = {};
-        cfg.dec_type = ESP_AUDIO_SIMPLE_DEC_TYPE_MP3;
+        cfg.dec_type = aac ? ESP_AUDIO_SIMPLE_DEC_TYPE_AAC : ESP_AUDIO_SIMPLE_DEC_TYPE_MP3;
+        esp_aac_dec_cfg_t aac_cfg = ESP_AAC_DEC_CONFIG_DEFAULT();
+        aac_cfg.aac_plus_enable = false;  // hemat RAM; true = AAC+ penuh
+        if (aac) {
+            cfg.dec_cfg = &aac_cfg;
+            cfg.cfg_size = sizeof(aac_cfg);
+        }
         return esp_audio_simple_dec_open(&cfg, &decoder) == ESP_AUDIO_ERR_OK;
     }
 
@@ -168,6 +177,15 @@ bool KeepPlaying(int station) {
            Application::GetInstance().GetDeviceState() == kDeviceStateIdle;
 }
 
+// Kenali AAC/AAC+ dari header Content-Type balasan server
+esp_err_t OnHttpEvent(esp_http_client_event_t* e) {
+    if (e->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(e->header_key, "Content-Type") == 0) {
+        *static_cast<bool*>(e->user_data) = strncasecmp(e->header_value, "audio/aac", 9) == 0 ||
+                                            strncasecmp(e->header_value, "audio/x-aac", 11) == 0;
+    }
+    return ESP_OK;
+}
+
 // Putar satu stasiun sampai dihentikan, diganti, atau sambungan putus
 void Stream(Player& player, int station) {
     esp_http_client_config_t cfg = {};
@@ -175,7 +193,10 @@ void Stream(Player& player, int station) {
     cfg.timeout_ms = 7000;
     cfg.buffer_size = 1024;
     cfg.user_agent = "EpinRadio/1.0";
-    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;  // untuk https
+    bool aac = false;
+    cfg.event_handler = OnHttpEvent;
+    cfg.user_data = &aac;
     auto client = esp_http_client_init(&cfg);
     if (client == nullptr) {
         Fail("GAGAL MEMORI");
@@ -203,7 +224,7 @@ void Stream(Player& player, int station) {
         Fail(error);
     } else if (code != 200) {
         Fail("GAGAL HTTP", code);
-    } else if (!player.Open()) {
+    } else if (!player.Open(aac)) {
         Fail("GAGAL MEMORI");
     } else {
         ESP_LOGI(TAG, "Memutar %s, DRAM bebas %u, blok terbesar %u", kRadioStations[station].name,
@@ -361,6 +382,7 @@ __attribute__((noinline)) void AddStopTool() {
 
 void RadioInit() {
     esp_mp3_dec_register();
+    esp_aac_dec_register();
     esp_audio_simple_dec_register_default();
     AddPlayTool();
     AddListTool();
