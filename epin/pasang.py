@@ -80,6 +80,25 @@ sisip('main/audio/audio_service.h', '    void ResetDecoder();\n',
       '        }\n'
       '    }\n')
 
+# Radio: sambungan server diputus selama radio menyala, lalu dibuat lagi
+sisip('main/application.h', '    void ResetProtocol();\n',
+      '    void ResetProtocol();\n    void ResumeProtocol();\n')
+# Objek OTA sudah dihapus setelah aktivasi, jadi jenis protokol dibaca dari Settings
+sisip('main/application.cc', 'if (ota_->HasMqttConfig()) {',
+      'if (ota_ ? ota_->HasMqttConfig() : !Settings("mqtt", false).GetString("endpoint").empty()) {')
+sisip('main/application.cc', '} else if (ota_->HasWebsocketConfig()) {',
+      '} else if (!ota_ || ota_->HasWebsocketConfig()) {')
+app = root / 'main/application.cc'
+app.write_text(app.read_text() + '''
+void Application::ResumeProtocol() {
+    Schedule([this]() {
+        if (protocol_ || !startup_completed_) return;
+        InitializeProtocol();
+        Board::GetInstance().GetDisplay()->SetStatus(Lang::Strings::STANDBY);
+    });
+}
+''')
+
 # Nama build sendiri agar OTA resmi tidak menimpa firmware ini
 for board in ('bread-compact-esp32',):
     p = root / 'main/boards' / board / 'config.json'
