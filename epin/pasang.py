@@ -1,4 +1,4 @@
-import json, pathlib, shutil, sys
+import json, pathlib, shutil, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
 for f in ('epin_tool.cc', 'epin_tool.h'):
@@ -15,7 +15,30 @@ sisip('main/CMakeLists.txt', '                        mbedtls\n', '             
 sisip('main/application.cc', '#include "application.h"\n', '#include "application.h"\n#include "epin_tool.h"\n')
 sisip('main/application.cc', 'mcp_server.AddCommonTools();\n', 'mcp_server.AddCommonTools();\n    RegisterEpinTools();\n')
 
-# Nama sendiri agar OTA resmi tidak menimpa firmware ini
+# Nama hotspot WiFi saat pengaturan awal dan nama perangkat di router: Epin
+board = 'main/boards/common/wifi_board.cc'
+sisip(board, 'config.ssid_prefix = "Xiaozhi";', 'config.ssid_prefix = "Epin";')
+sisip(board, 'snprintf(hostname, sizeof(hostname), "%s-%02X%02X", config.ssid_prefix.c_str(), mac[4], mac[5]);',
+      'snprintf(hostname, sizeof(hostname), "%s", config.ssid_prefix.c_str());')
+
+# Nama perangkat yang dilaporkan ke server (wajib huruf kecil)
+sisip('main/CMakeLists.txt', 'BOARD_NAME=\\"${BOARD_NAME}\\"', 'BOARD_NAME=\\"epin\\"')
+
+# Komponen WiFi menambahkan akhiran -XXXX pada nama hotspot, jadi pakai salinan yang diubah
+wifi = root / 'epin_wifi' / '78__esp-wifi-connect'
+wifi.mkdir(parents=True)
+for perintah in (['init', '-q'],
+                 ['fetch', '-q', '--depth', '1', 'https://github.com/78/esp-wifi-connect.git',
+                  '2b7f8926f3e357a5a52ad5cc95f39669710d63c7'],
+                 ['checkout', '-q', 'FETCH_HEAD']):
+    subprocess.run(['git', *perintah], cwd=wifi, check=True)
+sisip('epin_wifi/78__esp-wifi-connect/wifi_configuration_ap.cc',
+      'snprintf(ssid, sizeof(ssid), "%s-%02X%02X", ssid_prefix_.c_str(), mac[4], mac[5]);',
+      'snprintf(ssid, sizeof(ssid), "%s", ssid_prefix_.c_str());')
+sisip('main/idf_component.yml', '  78/esp-wifi-connect: ~4.0.0\n',
+      '  78/esp-wifi-connect:\n    version: ~4.0.0\n    override_path: ../epin_wifi/78__esp-wifi-connect\n')
+
+# Nama build sendiri agar OTA resmi tidak menimpa firmware ini
 for board in ('bread-compact-esp32',):
     p = root / 'main/boards' / board / 'config.json'
     c = json.loads(p.read_text())
@@ -23,4 +46,3 @@ for board in ('bread-compact-esp32',):
         b['name'] += '-epin'
     p.write_text(json.dumps(c, indent=4))
 print('Tool E-Pin terpasang')
-
