@@ -99,6 +99,38 @@ void Application::ResumeProtocol() {
 }
 ''')
 
+# Radio: task audio dan codec Opus (milik asisten) dilepas agar dekoder MP3 kebagian RAM
+sisip('main/audio/audio_service.h', '    void ResetDecoder();\n',
+      '    void ResetDecoder();\n    void SuspendForRadio();\n    void ResumeFromRadio();\n')
+audio = root / 'main/audio/audio_service.cc'
+audio.write_text(audio.read_text() + '''
+void AudioService::SuspendForRadio() {
+    if (service_stopped_.load()) return;
+    Stop();
+    vTaskDelay(pdMS_TO_TICKS(500));  // tunggu task audio selesai
+    std::unique_lock<std::mutex> decoder_lock(decoder_mutex_);
+    if (opus_encoder_ != nullptr) esp_opus_enc_close(opus_encoder_);
+    if (opus_decoder_ != nullptr) esp_opus_dec_close(opus_decoder_);
+    opus_encoder_ = nullptr;
+    opus_decoder_ = nullptr;
+}
+
+void AudioService::ResumeFromRadio() {
+    if (!service_stopped_.load()) return;
+    {
+        std::unique_lock<std::mutex> decoder_lock(decoder_mutex_);
+        esp_opus_dec_cfg_t dec_cfg = OPUS_DEC_CFG(codec_->output_sample_rate(), OPUS_FRAME_DURATION_MS);
+        esp_opus_dec_open(&dec_cfg, sizeof(esp_opus_dec_cfg_t), &opus_decoder_);
+        decoder_sample_rate_ = codec_->output_sample_rate();
+        decoder_duration_ms_ = OPUS_FRAME_DURATION_MS;
+        decoder_frame_size_ = decoder_sample_rate_ / 1000 * OPUS_FRAME_DURATION_MS;
+        esp_opus_enc_config_t enc_cfg = AS_OPUS_ENC_CONFIG();
+        esp_opus_enc_open(&enc_cfg, sizeof(esp_opus_enc_config_t), &opus_encoder_);
+    }
+    Start();
+}
+''')
+
 # Nama build sendiri agar OTA resmi tidak menimpa firmware ini
 for board in ('bread-compact-esp32',):
     p = root / 'main/boards' / board / 'config.json'
