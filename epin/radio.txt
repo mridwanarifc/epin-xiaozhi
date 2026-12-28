@@ -1,30 +1,29 @@
-# Daftar stasiun radio. Satu baris satu stasiun: Nama | URL stream MP3 (http)
-# Hanya daftar ini yang masuk ke perangkat, urutannya sama.
-# CALON: belum dites. Hapus yang TIDAK LOLOS setelah dicek.
-
-# Nasional / Jakarta
-RRI Pro 1 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro1.mp3
-RRI Pro 2 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro2.mp3
-RRI Pro 3 | http://pvstreaming.rri.co.id:9014/kbrn.mp3
-RRI Pro 4 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro4.mp3
-Global Radio | http://202.147.199.98/;stream.nsv
-Sindo Trijaya | http://202.147.199.101:8000/;stream.nsv
-Jak FM | http://streaming1.sim-indonesia.com:8000/jak
-Cosmopolitan | http://cloudstreaming.mramedia.com:8002/live
-
-# Jawa Barat
-RRI Pro 1 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro1.mp3
-RRI Pro 2 Bandung | http://pvstreaming.rri.co.id:9015/web-rribandungpro2.mp3
-Ardan Bandung | http://listento.ardanradio.com:1059/
-i-Radio Bandung | http://cloudstreaming.mramedia.com:8005/live
-PRFM Pikiran Rakyat | http://prfm.pikiran-rakyat.com:8000/
-Rama FM Bandung | http://rama-fm.simaya.net.id:8800/
-
-# Jawa Tengah, Jogja, Jawa Timur
-Geronimo Jogja | http://live2.indostreamserver.com:8018/
-Andika FM Kediri | http://stream2.andikafm.com:1057/andikafm
-Kalimaya Bhaskara Malang | http://stream.suararadio.com:8000/Malang_KalimayaBhaskara_mono
-
-# Dakwah
-RadioMuslim | http://live.radiomuslim.com/;stream/1/
-Suara Quran | http://suaraquran.com:8030/;audio.mp3
+I-Radio Jakarta | http://stream.radiojar.com/4ywdgup3bnzuv
+Jak 101 FM | http://103.246.184.62:1935/noice_jakfm/jakfm/chunklist_w1246572933.m3u8
+Iradio FM | http://n03.radiojar.com/4ywdgup3bnzuv
+Suara Giri 98.4 FM | http://streaming.girifm.com:8010/
+Wijaya FM 103.5 FM Surabaya | http://wijayafm.onlivestreaming.net:9880/stream?
+Hot 93.2 FM | http://103.246.184.62:1935/noice_hotfm/hotfm/chunklist_w167204702.m3u8
+RDI 97.1 FM Jakarta | http://202.147.199.99:8000/stream
+Voks Radio Bandung | http://a7.alhastream.com:4000/radio
+Suara Muslim Surabaya | http://pu.klikhost.com:8052/
+EL SHADDAI FM SOLO | http://shaddai.onlivestreaming.net:9130/live
+Retjo Buntung 99.4 FM | http://45.64.97.82:9940/
+Suara Surabaya FM (HTTP) | http://c5.siar.us/proxy/ssfm/stream
+Sindo Trijaya 104.6 FM Jakarta | http://202.147.199.101:8000/;stream.nsv
+Gen 98.7 FM Jakarta | http://103.246.184.62:1935/noice_genfm/genfm/chunklist.m3u8
+Voks Radio Jakarta | http://svara-stream.radioddns.net:8900/voksradiojakarta1
+Gen 103.1 FM Surabaya New | http://103.246.184.62:1935/noice_genfmsby/gensbyic.stream/playlist.m3u8
+Suara Muslim Surabaya | http://pu.klikhost.com:8052/stream/1/
+V Radio | http://202.147.199.100:8000/;stream.nsv
+Andika FM Kediri | http://andikafm.onlivestreaming.net:1057/stream
+Radio Dangdut Indonesia | http://202.147.199.99:8000/;
+Genta FM Bali | http://stream.werdimedia.com:8200/
+Most Radio 105.8 FM | http://103.246.184.62:1935/noice_mostfm/mostfm/chunklist_w118038145.m3u8
+Tidar Sakti FM Batu | http://pu.klikhost.com:8770/stream
+Radio Islam Malang 1 | http://siaran.radioislam.my.id:11132/
+SmartRadio Indonesia | http://radio.forumcerdas.net:8000/
+Radio Hang FM | http://185.47.62.52:8000/
+90.1 radio Media FM surabaya | http://streaming.radiomediafm.com:8400/;
+Suara Giri FM | http://streaming.girifm.com:8010/;stream.nsv
+Hardrock 87.6 FM Jakarta | http://stream.radiojar.com/7csmg90fuqruv
