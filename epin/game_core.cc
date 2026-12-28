@@ -8,6 +8,19 @@ constexpr int kMenuHoldMs = 800;    // tahan di menu = mulai game
 constexpr int kExitHoldMs = 2000;   // tahan saat di game = keluar
 constexpr int kIdleExitMs = 60000;  // tidak disentuh = kembali ke asisten
 constexpr int kOverLockMs = 500;    // cegah langsung mulai lagi setelah kalah
+// Di Breakout tombol memang ditahan untuk bergerak, jadi batas keluarnya lebih lama
+constexpr int kBreakoutExitHoldMs = 5000;
+
+constexpr int kPaddleW = 26, kPaddleY = 60;
+constexpr int kBrickCols = 8, kBrickRows = 3, kBrickTop = 10;
+constexpr int kShipX = 8, kShipW = 8, kShipH = 6, kRockW = 7;
+constexpr int LaneY(int lane) { return 18 + lane * 17; }
+
+const char* const kNames[] = {"DINO", "FLAPPY", "TUMPUK BALOK", "SNAKE", "BREAKOUT", "METEOR", "RADIO"};
+const char* const kTitles[] = {"LOMPAT DINO", "FLAPPY BIRD", "TUMPUK BALOK", "SNAKE", "BREAKOUT",
+                               "HINDARI METEOR"};
+const uint16_t kShip[kShipH] = {0xC0, 0xF0, 0xFF, 0xFF, 0xF0, 0xC0};
+const uint16_t kRock[kRockW] = {0x1C, 0x3E, 0x77, 0x7F, 0x6F, 0x3E, 0x1C};
 
 constexpr int kGround = 56;
 constexpr int kDinoX = 10, kDinoW = 12, kDinoH = 13;
@@ -75,6 +88,34 @@ void GameCore::Reset() {
     vy_ = 0;
     over_ms_ = 0;
     y_ = (game == kDino ? kGround - kDinoH : 28) * 16;
+    if (game == kStack) {
+        tower_[0] = {44, 40};
+        layers_ = 1;
+        moving_ = {0, 40};
+        dir_x_ = 1;
+    } else if (game == kSnake) {
+        len_ = 3;
+        heading_ = turns_ = 0;  // 0 kanan, 1 bawah, 2 kiri, 3 atas
+        for (int i = 0; i < len_; ++i) {
+            sx_[i] = 8 - i;
+            sy_[i] = 7;
+        }
+        PlaceFood();
+    } else if (game == kBreakout) {
+        lives_ = 3;
+        bricks_ = (1u << (kBrickCols * kBrickRows)) - 1;
+        paddle_ = (W - kPaddleW) / 2;
+        Serve();
+    } else if (game == kMeteor) {
+        lane_ = 1;
+        lane_dir_ = 1;
+        int mx = W;
+        for (auto& o : obs_) {
+            o = {mx, kRockW, Random(3), false};
+            mx += 56;
+        }
+        return;
+    }
     int x = W + 10;
     for (auto& o : obs_) {
         Spawn(o, x);
@@ -89,13 +130,24 @@ void GameCore::Press() {
     idle_ms_ = 0;
     if (mode == kReady) {
         mode = kPlay;
+        // Di Dino dan Flappy tekanan pertama langsung melompat
+        if (game != kDino && game != kFlappy) return;
     }
-    if (mode == kPlay) {
-        if (game == kFlappy) {
-            vy_ = -42;
-        } else if (y_ >= (kGround - kDinoH) * 16) {
-            vy_ = -96;
-        }
+    if (mode != kPlay) return;
+    switch (game) {
+        case kDino:
+            if (y_ >= (kGround - kDinoH) * 16) vy_ = -96;
+            break;
+        case kFlappy: vy_ = -42; break;
+        case kStack: DropBlock(); break;
+        case kSnake:
+            if (turns_ < 2) ++turns_;
+            break;
+        case kMeteor:
+            if (lane_ + lane_dir_ < 0 || lane_ + lane_dir_ > 2) lane_dir_ = -lane_dir_;
+            lane_ += lane_dir_;
+            break;
+        default: break;  // Breakout membaca tombol yang ditahan
     }
 }
 
@@ -105,7 +157,7 @@ void GameCore::Release() {
     idle_ms_ = 0;
     if (used_) return;
     if (mode == kMenu) {
-        game = static_cast<Game>((game + 1) % 3);
+        game = static_cast<Game>((game + 1) % (kRadio + 1));
     } else if (mode == kOver && over_ms_ >= kOverLockMs) {
         Reset();
         mode = kReady;
@@ -125,14 +177,30 @@ void GameCore::Tick() {
             }
             Reset();
             mode = kReady;
-        } else if (mode != kMenu && held_ms_ >= kExitHoldMs) {
+        } else if (mode != kMenu && held_ms_ >= (game == kBreakout && mode == kPlay ? kBreakoutExitHoldMs : kExitHoldMs)) {
             mode = kExit;
             return;
         }
     }
     if (mode == kPlay) {
         ++frame_;
-        game == kDino ? StepDino() : StepFlappy();
+        switch (game) {
+            case kDino: StepDino(); break;
+            case kFlappy: StepFlappy(); break;
+            case kStack: StepStack(); break;
+            case kSnake: StepSnake(); break;
+            case kBreakout: StepBreakout(); break;
+            case kMeteor: StepMeteor(); break;
+            default: break;
+        }
+        // Tumpuk Balok tidak bisa kalah sendiri, jadi tetap keluar kalau ditinggal
+        if (game == kStack) {
+            idle_ms_ += FRAME_MS;
+            if (idle_ms_ >= kIdleExitMs) {
+                mode = kExit;
+                return;
+            }
+        }
     } else {
         if (mode == kOver) over_ms_ += FRAME_MS;
         idle_ms_ += FRAME_MS;
@@ -208,6 +276,196 @@ void GameCore::StepFlappy() {
     if (mode == kOver && score > best[kFlappy]) best[kFlappy] = score;
 }
 
+void GameCore::DropBlock() {
+    const Block& top = tower_[layers_ - 1];
+    Block b = moving_;
+    if (b.x - top.x >= -2 && b.x - top.x <= 2) b.x = top.x;  // hampir pas = pas
+    const int left = b.x > top.x ? b.x : top.x;
+    const int right = b.x + b.w < top.x + top.w ? b.x + b.w : top.x + top.w;
+    if (right <= left) {
+        Die();
+        return;
+    }
+    if (layers_ == kLayers) {
+        std::memmove(tower_, tower_ + 1, sizeof(Block) * (kLayers - 1));
+        --layers_;
+    }
+    tower_[layers_++] = {left, right - left};
+    ++score;
+    moving_ = {0, right - left};
+    dir_x_ = 1;
+}
+
+void GameCore::StepStack() {
+    int speed = 2 + score / 8;
+    if (speed > 5) speed = 5;
+    moving_.x += dir_x_ * speed;
+    if (moving_.x <= 0) {
+        moving_.x = 0;
+        dir_x_ = 1;
+    } else if (moving_.x + moving_.w >= W) {
+        moving_.x = W - moving_.w;
+        dir_x_ = -1;
+    }
+}
+
+void GameCore::PlaceFood() {
+    bool taken = true;
+    while (taken) {
+        food_x_ = Random(kCols);
+        food_y_ = Random(kRows);
+        taken = false;
+        for (int i = 0; i < len_; ++i) {
+            if (sx_[i] == food_x_ && sy_[i] == food_y_) taken = true;
+        }
+    }
+}
+
+void GameCore::StepSnake() {
+    const int every = score < 8 ? 4 : score < 20 ? 3 : 2;
+    if (frame_ % every) return;
+    if (turns_ > 0) {
+        heading_ = (heading_ + 1) % 4;
+        --turns_;
+    }
+    const int x = sx_[0] + (heading_ == 0) - (heading_ == 2);
+    const int y = sy_[0] + (heading_ == 1) - (heading_ == 3);
+    if (x < 0 || x >= kCols || y < 0 || y >= kRows) {
+        Die();
+        return;
+    }
+    const bool eat = x == food_x_ && y == food_y_;
+    const bool grow = eat && len_ < kMaxLen;
+    // Ujung ekor ikut bergeser, kecuali sedang memanjang
+    for (int i = 0; i < len_ - (grow ? 0 : 1); ++i) {
+        if (sx_[i] == x && sy_[i] == y) {
+            Die();
+            return;
+        }
+    }
+    if (grow) ++len_;
+    std::memmove(sx_ + 1, sx_, len_ - 1);
+    std::memmove(sy_ + 1, sy_, len_ - 1);
+    sx_[0] = x;
+    sy_[0] = y;
+    if (eat) {
+        ++score;
+        PlaceFood();
+    }
+}
+
+void GameCore::Serve() {
+    bx_ = (paddle_ + kPaddleW / 2) * 16;
+    by_ = (kPaddleY - 8) * 16;
+    bvx_ = Random(2) ? 18 : -18;
+    bvy_ = -24;
+}
+
+void GameCore::StepBreakout() {
+    paddle_ += held_ ? 5 : -5;
+    if (paddle_ < 0) paddle_ = 0;
+    if (paddle_ > W - kPaddleW) paddle_ = W - kPaddleW;
+
+    bx_ += bvx_;
+    by_ += bvy_;
+    if (bx_ < 0) {
+        bx_ = 0;
+        bvx_ = -bvx_;
+    } else if (bx_ > (W - 2) * 16) {
+        bx_ = (W - 2) * 16;
+        bvx_ = -bvx_;
+    }
+    if (by_ < 0) {
+        by_ = 0;
+        bvy_ = -bvy_;
+    }
+    const int x = bx_ / 16, y = by_ / 16;
+
+    if (y >= kBrickTop && y < kBrickTop + kBrickRows * 5) {
+        const int bit = (y - kBrickTop) / 5 * kBrickCols + x / 16;
+        if (bricks_ & (1u << bit)) {
+            bricks_ &= ~(1u << bit);
+            bvy_ = -bvy_;
+            ++score;
+            if (bricks_ == 0) {  // papan bersih: isi lagi, bola lebih cepat
+                bricks_ = (1u << (kBrickCols * kBrickRows)) - 1;
+                const int up = score / 24 * 4;
+                Serve();
+                bvy_ -= up > 12 ? 12 : up;
+                return;
+            }
+        }
+    }
+    if (bvy_ > 0 && y + 2 >= kPaddleY && y < kPaddleY + 2 && x + 2 > paddle_ && x < paddle_ + kPaddleW) {
+        bvy_ = -bvy_;
+        bvx_ = (x + 1 - (paddle_ + kPaddleW / 2)) * 2;  // pantulan mengikuti titik kena
+        if (bvx_ >= 0 && bvx_ < 8) bvx_ = 8;
+        if (bvx_ < 0 && bvx_ > -8) bvx_ = -8;
+    } else if (y >= H) {
+        if (--lives_ == 0) {
+            Die();
+        } else {
+            Serve();
+        }
+    }
+}
+
+void GameCore::StepMeteor() {
+    int speed = 2 + score / 6;
+    if (speed > 5) speed = 5;
+    for (auto& o : obs_) {
+        o.x -= speed;
+        if (o.h == lane_ && o.x < kShipX + kShipW - 2 && o.x + o.w > kShipX + 1) Die();
+        if (!o.passed && o.x + o.w < kShipX) {
+            o.passed = true;
+            ++score;
+        }
+        if (o.x + o.w < 0) {
+            int last = W - 56;
+            for (const auto& p : obs_) {
+                if (p.x > last) last = p.x;
+            }
+            o = {last + 56 + Random(20), kRockW, Random(3), false};
+        }
+    }
+}
+
+void GameCore::DrawStack() {
+    for (int i = 0; i < layers_; ++i) Rect(tower_[i].x, H - 5 * (i + 1), tower_[i].w, 4);
+    if (mode != kOver) Rect(moving_.x, H - 5 * (layers_ + 1), moving_.w, 4);
+    else Rect(moving_.x, H - 5 * (layers_ + 1) + 1, moving_.w, 2);
+}
+
+void GameCore::DrawSnake() {
+    Rect(0, 7, W, 1);  // batas atas
+    for (int i = 0; i < len_; ++i) Rect(sx_[i] * 4, 8 + sy_[i] * 4, 3, 3);
+    Rect(food_x_ * 4 + 1, 8 + food_y_ * 4, 2, 4);
+    Rect(food_x_ * 4, 9 + food_y_ * 4, 4, 2);
+}
+
+void GameCore::DrawBreakout() {
+    for (int r = 0; r < kBrickRows; ++r) {
+        for (int i = 0; i < kBrickCols; ++i) {
+            if (bricks_ & (1u << (r * kBrickCols + i))) Rect(i * 16 + 1, kBrickTop + r * 5, 14, 4);
+        }
+    }
+    Rect(paddle_, kPaddleY, kPaddleW, 3);
+    Rect(bx_ / 16, by_ / 16, 2, 2);
+    for (int i = 0; i < lives_; ++i) Rect(1 + i * 5, 2, 3, 3);  // sisa nyawa
+}
+
+void GameCore::DrawMeteor() {
+    for (int i = 0; i < 12; ++i) Pixel((i * 37 + W * 8 - frame_) % W, (i * 23) % H);  // bintang
+    Sprite(kShipX, LaneY(lane_), kShip, kShipW, kShipH);
+    for (const auto& o : obs_) Sprite(o.x, LaneY(o.h), kRock, kRockW, kRockW);
+}
+
+void GameCore::Clear(int x, int y, int w, int h) {
+    for (int j = y; j < y + h; ++j) {
+        for (int i = x; i < x + w; ++i) fb[i + (j / 8) * W] &= ~(1 << (j % 8));
+    }
+}
+
 void GameCore::Pixel(int x, int y) {
     if (x < 0 || x >= W || y < 0 || y >= H) return;
     fb[x + (y / 8) * W] |= 1 << (y % 8);
@@ -260,13 +518,10 @@ void GameCore::Draw() {
     std::memset(fb, 0, sizeof(fb));
     char line[32];
     if (mode == kMenu) {
-        Center(3, "PILIH MENU");
-        Text(48, 15, "DINO");
-        Text(48, 25, "FLAPPY");
-        Text(48, 35, "RADIO");
-        Text(38, 15 + 10 * game, ">");
-        Center(49, "TEKAN: GANTI");
-        Center(57, "TAHAN: PILIH");
+        Center(1, "PILIH MENU");
+        for (int i = 0; i <= kRadio; ++i) Text(40, 9 + 7 * i, kNames[i]);
+        Text(30, 9 + 7 * game, ">");
+        Center(58, "TEKAN:GANTI TAHAN:PILIH");
         return;
     }
     if (game == kDino) {
@@ -288,7 +543,7 @@ void GameCore::Draw() {
                 Rect(mid, kGround - o.h + 5, o.x + o.w - mid, 1);
             }
         }
-    } else {
+    } else if (game == kFlappy) {
         Rect(0, H - 1, W, 1);
         for (const auto& o : obs_) {
             Rect(o.x + 1, 0, o.w - 2, o.h - 3);
@@ -297,22 +552,27 @@ void GameCore::Draw() {
             Rect(o.x + 1, o.h + kPipeGap + 3, o.w - 2, H - o.h - kPipeGap - 3);
         }
         Sprite(kBirdX, y_ / 16, kBird, kBirdW, kBirdH);
+    } else if (game == kStack) {
+        DrawStack();
+    } else if (game == kSnake) {
+        DrawSnake();
+    } else if (game == kBreakout) {
+        DrawBreakout();
+    } else {
+        DrawMeteor();
     }
     // Skor di kanan atas, latarnya dikosongkan agar terbaca di atas pipa
     std::snprintf(line, sizeof(line), "%d", score);
     const int tw = static_cast<int>(std::strlen(line)) * 4 + 1;
-    for (int y = 0; y < 8; ++y) {
-        for (int x = W - tw - 1; x < W; ++x) fb[x + (y / 8) * W] &= ~(1 << y);
-    }
+    Clear(W - tw - 1, 0, tw + 1, 7);
     Text(W - tw, 1, line);
 
     if (mode == kReady) {
-        Center(14, game == kDino ? "LOMPAT DINO" : "FLAPPY BIRD");
+        Clear(22, 12, 84, 17);
+        Center(14, kTitles[game]);
         Center(22, "TEKAN UNTUK MULAI");
     } else if (mode == kOver) {
-        for (int y = 8; y < 48; ++y) {
-            for (int x = 22; x < 106; ++x) fb[x + (y / 8) * W] &= ~(1 << (y % 8));
-        }
+        Clear(22, 8, 84, 40);
         Center(11, "GAME OVER");
         std::snprintf(line, sizeof(line), "SKOR %d  TOP %d", score, best[game]);
         Center(20, line);
