@@ -2,7 +2,7 @@
 """Cek stasiun radio dan tulis radio_stations.h.
 
 Pakai: python3 cek_radio.py [keluaran.h]
-Perangkat hanya sanggup MP3 lewat http biasa (TLS terlalu boros RAM).
+Format: MP3, AAC, AAC+ lewat http atau https (https butuh RAM lebih banyak).
 """
 import os, pathlib, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -11,22 +11,15 @@ AGEN = 'EpinRadio/1.0'
 here = pathlib.Path(__file__).parent
 
 
-class HanyaHttp(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not newurl.lower().startswith('http://'):
-            return None
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
 def bisa_diputar(url):
-    if not url.lower().startswith('http://') or len(url) > 200:
+    if not url.lower().startswith(('http://', 'https://')) or len(url) > 200:
         return False
     try:
         req = urllib.request.Request(url, headers={'User-Agent': AGEN})
-        with urllib.request.build_opener(HanyaHttp).open(req, timeout=8) as r:
+        with urllib.request.urlopen(req, timeout=8) as r:
             jenis = r.headers.get('Content-Type', '').split(';')[0].strip().lower()
             bitrate = re.match(r'\d+', r.headers.get('icy-br', '') or '')
-            if r.status != 200 or jenis not in ('audio/mpeg', 'audio/mp3'):
+            if r.status != 200 or jenis not in ('audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/aacp', 'audio/x-aac'):
                 return False
             if bitrate and int(bitrate.group()) > 160:
                 return False
