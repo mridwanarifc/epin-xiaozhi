@@ -2,8 +2,12 @@ import json, pathlib, shutil, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
 for f in ('epin_tool.cc', 'epin_tool.h', 'epin_game.cc', 'epin_game.h', 'game_core.cc', 'game_core.h',
-          'face_core.cc', 'face_core.h', 'epin_display.cc', 'epin_display.h'):
+          'face_core.cc', 'face_core.h', 'epin_display.cc', 'epin_display.h',
+          'radio.cc', 'radio.h'):
     shutil.copy(here / f, root / 'main' / f)
+
+# Daftar stasiun radio dicek saat build
+subprocess.run([sys.executable, str(here / 'cek_radio.py'), str(root / 'main' / 'radio_stations.h')], check=True)
 
 def sisip(path, cari, baru):
     p = root / path
@@ -11,7 +15,7 @@ def sisip(path, cari, baru):
     assert s.count(cari) >= 1, f'{path}: tidak menemukan {cari!r}'
     p.write_text(s.replace(cari, baru, 1))
 
-sisip('main/CMakeLists.txt', '"mcp_server.cc"\n', '"mcp_server.cc"\n            "epin_tool.cc"\n            "epin_game.cc"\n            "game_core.cc"\n            "face_core.cc"\n            "epin_display.cc"\n')
+sisip('main/CMakeLists.txt', '"mcp_server.cc"\n', '"mcp_server.cc"\n            "epin_tool.cc"\n            "epin_game.cc"\n            "game_core.cc"\n            "face_core.cc"\n            "epin_display.cc"\n            "radio.cc"\n')
 sisip('main/CMakeLists.txt', '                        mbedtls\n', '                        mbedtls\n                        esp_http_client\n')
 sisip('main/application.cc', '#include "application.h"\n', '#include "application.h"\n#include "epin_tool.h"\n')
 sisip('main/application.cc', 'mcp_server.AddCommonTools();\n', 'mcp_server.AddCommonTools();\n    RegisterEpinTools();\n')
@@ -41,7 +45,7 @@ sisip('main/idf_component.yml', '  78/esp-wifi-connect: ~4.0.0\n',
 
 # Wajah animasi, Lompat Dino, dan Flappy Bird (hanya OLED 128x64)
 papan = 'main/boards/bread-compact-esp32/esp32_bread_board.cc'
-sisip(papan, '#include "display/oled_display.h"\n', '#include "display/oled_display.h"\n#include "epin_game.h"\n')
+sisip(papan, '#include "display/oled_display.h"\n', '#include "display/oled_display.h"\n#include "epin_game.h"\n#include "radio.h"\n')
 sisip(papan, 'display_ = new OledDisplay(panel_io_, panel_, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);\n',
       'auto display = new EpinDisplay(panel_io_, panel_, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);\n'
       '        display_ = display;\n'
@@ -50,17 +54,31 @@ sisip(papan, 'display_ = new OledDisplay(panel_io_, panel_, DISPLAY_WIDTH, DISPL
 sisip(papan, 'boot_button_.OnClick([this]() {\n',
       'boot_button_.OnPressDown([]() { EpinGameButton(true); });\n'
       '        boot_button_.OnPressUp([]() { EpinGameButton(false); });\n'
-      '        boot_button_.OnDoubleClick([]() { EpinGameOpenMenu(); });\n\n'
+      '        boot_button_.OnDoubleClick([]() { if (RadioActive()) RadioNext(); else EpinGameOpenMenu(); });\n\n'
       '        boot_button_.OnClick([this]() {\n'
-      '            if (EpinGameActive()) return;\n')
+      '            if (EpinGameActive()) return;\n'
+      '            if (RadioActive()) { RadioButtonClick(); return; }\n')
 sisip(papan, 'asr_button_.OnClick([this]() {\n',
-      'asr_button_.OnClick([this]() {\n            if (EpinGameActive()) return;\n')
+      'asr_button_.OnClick([this]() {\n            if (EpinGameActive()) return;\n            RadioStop();\n')
 sisip(papan, 'touch_button_.OnPressDown([this]() {\n',
       'touch_button_.OnPressDown([this]() {\n'
-      '            if (EpinGameActive()) { EpinGameButton(true); return; }\n')
+      '            if (EpinGameActive()) { EpinGameButton(true); return; }\n'
+      '            RadioStop();\n')
 sisip(papan, 'touch_button_.OnPressUp([this]() {\n',
       'touch_button_.OnPressUp([this]() {\n'
       '            if (EpinGameActive()) { EpinGameButton(false); return; }\n')
+
+# Radio: menjaga speaker tetap menyala saat memutar di luar percakapan
+sisip('main/audio/audio_service.h', '    void ResetDecoder();\n',
+      '    void ResetDecoder();\n'
+      '    void KeepOutputAlive() {\n'
+      '        last_output_time_ = std::chrono::steady_clock::now();\n'
+      '        if (!codec_->output_enabled()) {\n'
+      '            esp_timer_stop(audio_power_timer_);\n'
+      '            esp_timer_start_periodic(audio_power_timer_, AUDIO_POWER_CHECK_INTERVAL_MS * 1000);\n'
+      '            codec_->EnableOutput(true);\n'
+      '        }\n'
+      '    }\n')
 
 # Nama build sendiri agar OTA resmi tidak menimpa firmware ini
 for board in ('bread-compact-esp32',):

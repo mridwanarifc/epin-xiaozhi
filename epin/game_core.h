@@ -8,10 +8,11 @@ struct GameCore {
     static constexpr int FRAME_MS = 50;
 
     enum Mode { kMenu, kReady, kPlay, kOver, kExit };
-    enum Game { kDino = 0, kFlappy = 1 };
+    enum Game { kDino = 0, kFlappy = 1, kRadio = 2 };  // kRadio hanya pilihan menu
 
     Mode mode = kMenu;
     Game game = kDino;
+    bool radio_requested = false;  // RADIO dipilih di menu
     int score = 0;
     int best[2] = {0, 0};
     // Format SSD1306: 8 halaman x 128 kolom, bit 0 = piksel paling atas
@@ -21,6 +22,7 @@ struct GameCore {
     void Press();    // tombol ditekan
     void Release();  // tombol dilepas
     void Tick();     // satu frame: fisika + gambar ke fb
+    void DrawRadio(const char* name, const char* status, uint32_t t);
 
 private:
     struct Obstacle { int x, w, h; bool passed; };  // h: tinggi kaktus / posisi atas celah pipa

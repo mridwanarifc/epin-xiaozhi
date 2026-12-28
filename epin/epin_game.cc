@@ -13,6 +13,7 @@
 #include "application.h"
 #include "game_core.h"
 #include "mcp_server.h"
+#include "radio.h"
 #include "settings.h"
 
 #define TAG "EpinGame"
@@ -118,13 +119,20 @@ void ScreenTask(void*) {
                 playing = false;
                 s_active = false;
                 idle_ms = 0;
+                if (s_core.radio_requested && !system_state) {
+                    s_core.radio_requested = false;
+                    RadioStart();
+                }
             }
         }
 
         const bool want_draw = s_display->IsSetupUICalled() &&
                                (playing || (!system_state && !s_display->NeedsText()));
         const uint8_t* frame = s_core.fb;
-        if (want_draw && !playing) {
+        if (want_draw && !playing && RadioActive()) {
+            s_core.DrawRadio(RadioName(), RadioStatus(), face_frame++);
+            idle_ms = 0;
+        } else if (want_draw && !playing) {
             const Face next = PickFace(state, idle_ms);
             if (next != face) {
                 face = next;
@@ -161,6 +169,7 @@ void ScreenTask(void*) {
 
 bool Start(GameCore::Mode mode, GameCore::Game game) {
     if (s_queue == nullptr || s_active) return false;
+    RadioStop();
     s_start_mode = mode;
     s_start_game = game;
     xQueueReset(s_queue);
@@ -179,6 +188,7 @@ void EpinGameInit(esp_lcd_panel_handle_t panel, EpinDisplay* display) {
         s_queue = nullptr;  // layar asli Xiaozhi tetap dipakai
         return;
     }
+    RadioInit();
 
     McpServer::GetInstance().AddTool("self.game.mulai",
         "Membuka game di layar perangkat. jenis: dino (lompat dino), flappy (flappy bird), atau menu. "

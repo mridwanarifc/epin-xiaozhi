@@ -32,6 +32,9 @@ uint16_t Glyph(char c) {
     if (c >= '0' && c <= '9') return digits[c - '0'];
     if (c == ':') return 002020;
     if (c == '>') return 042124;
+    if (c == '.') return 000002;
+    if (c == '-') return 000700;
+    if (c == '&') return 025253;
     return 0;
 }
 }  // namespace
@@ -40,6 +43,7 @@ void GameCore::Open(Mode start, Game g, uint32_t seed) {
     rng_ = seed ? seed : 1;
     game = g;
     held_ = used_ = false;
+    radio_requested = false;
     idle_ms_ = 0;
     Reset();
     mode = start;
@@ -101,7 +105,7 @@ void GameCore::Release() {
     idle_ms_ = 0;
     if (used_) return;
     if (mode == kMenu) {
-        game = game == kDino ? kFlappy : kDino;
+        game = static_cast<Game>((game + 1) % 3);
     } else if (mode == kOver && over_ms_ >= kOverLockMs) {
         Reset();
         mode = kReady;
@@ -114,6 +118,11 @@ void GameCore::Tick() {
         held_ms_ += FRAME_MS;
         if (!used_ && mode == kMenu && held_ms_ >= kMenuHoldMs) {
             used_ = true;
+            if (game == kRadio) {
+                radio_requested = true;
+                mode = kExit;
+                return;
+            }
             Reset();
             mode = kReady;
         } else if (mode != kMenu && held_ms_ >= kExitHoldMs) {
@@ -233,16 +242,31 @@ void GameCore::Center(int y, const char* s) {
     Text((W - static_cast<int>(std::strlen(s)) * 4) / 2, y, s);
 }
 
+void GameCore::DrawRadio(const char* name, const char* status, uint32_t t) {
+    std::memset(fb, 0, sizeof(fb));
+    Center(3, "RADIO");
+    Center(16, name);
+    Center(27, status);
+    if (std::strcmp(status, "MEMUTAR") == 0) {
+        for (int i = 0; i < 12; ++i) {
+            const int h = 2 + static_cast<int>((t * (3 + i % 4) + i * 5) % 11);
+            Rect(29 + i * 6, 49 - h, 4, h);
+        }
+    }
+    Center(57, "KLIK: STOP  2X: GANTI");
+}
+
 void GameCore::Draw() {
     std::memset(fb, 0, sizeof(fb));
     char line[32];
     if (mode == kMenu) {
-        Center(6, "PILIH GAME");
-        Text(48, 22, "DINO");
-        Text(48, 34, "FLAPPY");
-        Text(38, game == kDino ? 22 : 34, ">");
-        Center(50, "TEKAN: GANTI");
-        Center(58, "TAHAN: MAIN");
+        Center(3, "PILIH MENU");
+        Text(48, 15, "DINO");
+        Text(48, 25, "FLAPPY");
+        Text(48, 35, "RADIO");
+        Text(38, 15 + 10 * game, ">");
+        Center(49, "TEKAN: GANTI");
+        Center(57, "TAHAN: PILIH");
         return;
     }
     if (game == kDino) {

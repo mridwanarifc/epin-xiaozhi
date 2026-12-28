@@ -1,0 +1,14 @@
+# Stasiun pilihan: Nama | URL stream MP3 (http). Urutan di sini = urutan di perangkat.
+# Saat build, hanya yang benar-benar bisa diputar yang dipakai; sisanya diisi
+# otomatis dari direktori radio-browser.info.
+RRI Pro 1 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro1.mp3
+RRI Pro 2 Jakarta | http://pvstreaming.rri.co.id:9025/rrijakartapro2.mp3
+RRI Pro 3 | http://pvstreaming.rri.co.id:9014/kbrn.mp3
+Prambors | http://playerservices.streamtheworld.com/api/livestream-redirect/PRAMBORS_FM.mp3
+Ardan Bandung | http://listento.ardanradio.com:1059/;
+Jak FM | http://streaming1.sim-indonesia.com:8000/jak
+Suara Surabaya | http://c5.siar.us:8000/stream
+Geronimo Jogja | http://live2.indostreamserver.com:8018/;
+Cosmopolitan | http://cloudstreaming.mramedia.com:8002/live
+i-Radio Bandung | http://cloudstreaming.mramedia.com:8005/live
+RadioMuslim | http://live.radiomuslim.com/;stream/1/
