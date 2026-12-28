@@ -231,7 +231,10 @@ void SetRadioMode(bool on) {
     Application::GetInstance().Schedule([on]() {
         auto& app = Application::GetInstance();
         // Sambungan server harus pulih apa pun keadaan perangkat saat radio berhenti
-        if (!on) app.ResumeProtocol();
+        if (!on) {
+            app.GetAudioService().ResumeFromRadio();
+            app.ResumeProtocol();
+        }
         if (app.GetDeviceState() != kDeviceStateIdle) return;  // percakapan mengatur sendiri
         auto& audio = app.GetAudioService();
         if (on) {
@@ -240,6 +243,7 @@ void SetRadioMode(bool on) {
             audio.ReleaseWakeWordResources();
             // Putuskan MQTT/TLS: tanpa ini RAM tidak cukup untuk dekoder MP3
             app.ResetProtocol();
+            audio.SuspendForRadio();
             Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
         } else {
             audio.EnableWakeWordDetection(true);
@@ -270,7 +274,7 @@ void Run() {
     s_status = "MENUNGGU";
     if (!WaitForIdle()) return;
     SetRadioMode(true);
-    vTaskDelay(pdMS_TO_TICKS(1500));
+    vTaskDelay(pdMS_TO_TICKS(2500));
     {
         Player player;
         int failures = 0;
