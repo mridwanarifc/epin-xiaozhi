@@ -23,6 +23,8 @@ esp_lcd_panel_handle_t s_panel = nullptr;
 QueueHandle_t s_queue = nullptr;
 std::atomic<bool> s_active{false};
 GameCore s_core;  // statis: tidak membebani stack task
+// Nama di Settings dan perintah suara, urutannya sama dengan GameCore::Game
+const char* const kKeys[GameCore::kGames] = {"dino", "flappy", "tumpuk", "snake", "breakout", "meteor"};
 GameCore::Mode s_start_mode;
 GameCore::Game s_start_game;
 EpinDisplay* s_display = nullptr;
@@ -32,14 +34,13 @@ constexpr uint32_t kSleepAfterMs = 60000;  // siaga selama ini = wajah mengantuk
 // Sisa persiapan game yang dibuka dari tombol atau suara
 void OpenGame() {
     Settings settings("epin_game");
-    s_core.best[GameCore::kDino] = settings.GetInt("dino", 0);
-    s_core.best[GameCore::kFlappy] = settings.GetInt("flappy", 0);
+    for (int i = 0; i < GameCore::kGames; ++i) s_core.best[i] = settings.GetInt(kKeys[i], 0);
     s_core.Open(s_start_mode, s_start_game, esp_random());
 }
 
 void SaveBest() {
     Settings settings("epin_game", true);
-    const char* key = s_core.game == GameCore::kDino ? "dino" : "flappy";
+    const char* key = kKeys[s_core.game];
     if (s_core.best[s_core.game] > settings.GetInt(key, 0)) {
         settings.SetInt(key, s_core.best[s_core.game]);
     }
@@ -191,17 +192,19 @@ void EpinGameInit(esp_lcd_panel_handle_t panel, EpinDisplay* display) {
     RadioInit();
 
     McpServer::GetInstance().AddTool("self.game.mulai",
-        "Membuka game di layar perangkat. jenis: dino (lompat dino), flappy (flappy bird), atau menu. "
+        "Membuka game di layar perangkat. jenis: dino (lompat dino), flappy (flappy bird), tumpuk (tumpuk balok), snake, "
+        "breakout, meteor (hindari meteor), atau menu. "
         "Pemain memakai tombol fisik; tahan tombol 2 detik untuk keluar. Jawab singkat setelah memanggil.",
         PropertyList({Property("jenis", kPropertyTypeString)}),
         [](const PropertyList& p) -> ReturnValue {
             const std::string jenis = p["jenis"].value<std::string>();
-            GameCore::Mode mode = GameCore::kReady;
+            GameCore::Mode mode = GameCore::kMenu;
             GameCore::Game game = GameCore::kDino;
-            if (jenis == "flappy") {
-                game = GameCore::kFlappy;
-            } else if (jenis != "dino") {
-                mode = GameCore::kMenu;
+            for (int i = 0; i < GameCore::kGames; ++i) {
+                if (jenis == kKeys[i]) {
+                    game = static_cast<GameCore::Game>(i);
+                    mode = GameCore::kReady;
+                }
             }
             return std::string(Start(mode, game) ? "Game dibuka. Tekan tombol untuk bermain."
                                                  : "Game tidak bisa dibuka (mungkin sudah berjalan).");
